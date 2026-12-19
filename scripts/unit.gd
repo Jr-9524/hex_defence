@@ -9,12 +9,14 @@ extends Node2D
 
 const SPRITE_BASE_Y := -4.0
 const ALLY_SPACING := 32.0   # px, units keep this much room from each other
+const TIER_SCALE_STEP := 0.12  # visual size +12% per merge tier...
+const TIER_SCALE_MAX := 0.60   # ...capped at +60% so high tiers still fit a hex
 
 var type := "archer"
 var unit_type := "physical"  # physical / magic / tank (from Balance.UNITS["type"])
 var cx := 0
 var cy := 0
-@export var lvl := 1
+@export var lvl := 1          # tier: 1 = base, +1 per merge of two identical same-tier units
 @export var hp := 1.0
 @export var max_hp := 1.0
 @export var cd := 0.0
@@ -30,6 +32,7 @@ var at_home := true              # on home hex -> blocks monsters walking that l
 var speed := 60.0
 var range_hex := 1
 var can_advance := true
+var base_scale := Vector2.ONE   # node scale before merge-tier growth (set in setup)
 
 var _moving := false
 var _bob_t := 0.0
@@ -62,6 +65,7 @@ func setup(p_type: String, p_cx: int, p_cy: int, p_lvl: int, p_max_hp: float) ->
 	cx = p_cx
 	cy = p_cy
 	lvl = p_lvl
+	base_scale = scale
 	base_max_hp = p_max_hp
 	hex_bonus = {}
 	max_hp = p_max_hp
@@ -220,9 +224,29 @@ func is_blocker() -> bool:
 func get_defense_pct() -> float:
 	return float(hex_bonus.get("defense_pct", 0.0))
 
+## Merge tier multiplier: Lv1 = x1, each tier above multiplies HP, damage and
+## healing by Balance.BALANCE["merge_tier_mult"].
+func get_tier_mult() -> float:
+	return pow(float(Balance.BALANCE.get("merge_tier_mult", 1.75)), float(maxi(lvl - 1, 0)))
+
 func get_attack() -> float:
 	var d: Dictionary = Balance.UNITS[type]
-	return float(d.get("dmg", 0.0)) * get_attack_mult() * _rage_damage()
+	return float(d.get("dmg", 0.0)) * get_tier_mult() * get_attack_mult() * _rage_damage()
+
+## Healing per cast before overtime rage (main.gd multiplies by the rage mult).
+func get_heal() -> float:
+	var d: Dictionary = Balance.UNITS[type]
+	return float(d.get("heal", 0.0)) * get_tier_mult()
+
+## Upgrades this unit to `new_lvl` (merge result): full new-tier HP, stronger
+## damage/heal via get_tier_mult(), and a slightly larger sprite.
+func promote_tier(new_lvl: int) -> void:
+	lvl = maxi(new_lvl, 1)
+	var d: Dictionary = Balance.UNITS[type]
+	set_max_hp(float(d.get("hp", base_max_hp)) * get_tier_mult(), true)
+	var grow: float = minf(TIER_SCALE_STEP * float(lvl - 1), TIER_SCALE_MAX)
+	scale = base_scale * (1.0 + grow)
+	refresh()
 
 ## Overtime rage (main.gd pushes it to the board): both sides hit harder.
 func _rage_damage() -> float:

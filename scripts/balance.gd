@@ -29,6 +29,7 @@ const BALANCE := {
 	"enemy_body_scale": 1.5,  # enemy sprite half-width per unit of ENEMIES[...].radius
 	"enemy_aggro_hex": 4.0,   # monsters chase any ally unit within this many hex steps
 	"enemy_leash_hex": 5.0,   # ...and keep chasing that unit until it gets this far
+	"merge_tier_mult": 1.75,  # merging 2 identical same-tier units -> next tier, x1.75 HP + damage + heal per tier
 }
 
 const W := 1152.0

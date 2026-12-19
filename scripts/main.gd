@@ -42,6 +42,8 @@ func _ready() -> void:
 	base_hp = int(Balance.BALANCE["base_hp"])
 	board.unit_placed.connect(_on_unit_placed)
 	board.structure_placed.connect(_on_structure_placed)
+	board.unit_relocated.connect(_on_unit_relocated)
+	board.units_merged.connect(_on_units_merged)
 	unit_bar.card_selected.connect(_on_card_selected)
 	relics_label.text = "Relics: none"
 	round_stats = ROUND_STATS_SCRIPT.new()
@@ -232,6 +234,8 @@ func _game_over() -> void:
 	wave_active = false
 	spawn_queue.clear()
 	_reset_rage()
+	board.input_enabled = false
+	board.cancel_drag()
 	board.cancel_placement()
 	# Freeze the battlefield so nothing keeps walking behind the message.
 	for e in enemies:
@@ -284,7 +288,7 @@ func _update_combat(delta: float) -> void:
 			var patient = _find_heal_target(u, range_px, units)
 			if patient != null:
 				var before_heal: float = patient.hp
-				patient.heal(float(data["heal"]) * dmg_mult)
+				patient.heal(u.get_heal() * dmg_mult)
 				var healed: float = maxf(patient.hp - before_heal, 0.0)
 				if healed > 0.0:
 					record_unit_heal(u.get_instance_id(), healed)
@@ -402,6 +406,42 @@ func _register_unit_stats(unit) -> void:
 func _sync_unit_stats() -> void:
 	for u in board.get_units():
 		_register_unit_stats(u)
+
+func _stat_name(unit, type_name: String, lvl_value: int) -> String:
+	var data: Dictionary = Balance.UNITS.get(type_name, {})
+	return "Lv%d %s" % [lvl_value, str(data.get("name", type_name))]
+
+## Drag-moved unit: its round-stats row follows it to the new home hex.
+func _on_unit_relocated(unit, _from_cell, _to_cell) -> void:
+	if unit == null or not is_instance_valid(unit):
+		return
+	_register_unit_stats(unit)
+	var entry = _unit_stats.get(unit.get_instance_id())
+	if entry != null:
+		entry["col"] = int(unit.get("cx"))
+		entry["row"] = int(unit.get("cy"))
+
+## Merge: the consumed unit's round stats are folded into the survivor, which
+## is now one tier higher on the dropped-on hex.
+func _on_units_merged(survivor, consumed_id: int, type_name: String, new_lvl: int) -> void:
+	if survivor == null or not is_instance_valid(survivor):
+		return
+	_register_unit_stats(survivor)
+	var entry = _unit_stats.get(survivor.get_instance_id())
+	var consumed = _unit_stats.get(consumed_id)
+	if entry != null:
+		if consumed != null:
+			entry["kills"] = int(entry["kills"]) + int(consumed["kills"])
+			entry["phys"] = float(entry["phys"]) + float(consumed["phys"])
+			entry["magic"] = float(entry["magic"]) + float(consumed["magic"])
+			entry["taken"] = float(entry["taken"]) + float(consumed["taken"])
+			entry["heal"] = float(entry["heal"]) + float(consumed["heal"])
+		entry["name"] = _stat_name(survivor, type_name, new_lvl)
+		entry["col"] = int(survivor.get("cx"))
+		entry["row"] = int(survivor.get("cy"))
+	_unit_stats.erase(consumed_id)
+	var unit_name: String = str(Balance.UNITS.get(type_name, {}).get("name", type_name))
+	_flash("Merged! Lv%d %s" % [new_lvl, unit_name], 1.8)
 
 func _reset_round_stats() -> void:
 	_unit_stats.clear()

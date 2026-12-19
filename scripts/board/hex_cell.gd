@@ -26,6 +26,20 @@ var is_occupied: bool = false
 var is_selected: bool = false
 var is_hovered: bool = false
 
+# Drag & drop feedback (set by HexBoard while a unit is dragged).
+const DROP_NONE := 0
+const DROP_MOVE := 1        # hovered empty cell: unit will move here (green)
+const DROP_MERGE := 2       # hovered matching same-tier unit: merge (bright gold)
+const DROP_INVALID := 3     # hovered cell cannot take the unit (red)
+const DROP_PARTNER := 4     # other cell holding a merge partner (faint gold)
+const DROP_COLORS := {
+	DROP_MOVE: Color(0.3, 0.9, 0.45, 0.4),
+	DROP_MERGE: Color(1.0, 0.82, 0.25, 0.48),
+	DROP_INVALID: Color(0.95, 0.25, 0.25, 0.34),
+	DROP_PARTNER: Color(1.0, 0.85, 0.3, 0.15),
+}
+var drop_state: int = DROP_NONE
+
 var sprite: Sprite2D
 
 @onready var polygon: Polygon2D = $Polygon2D
@@ -59,12 +73,20 @@ func update_visuals():
 	var frame: int = HEX_DATA[hex_type]["frame"]
 	sprite.region_rect = Rect2(frame * TILE_SIZE, 0, TILE_SIZE, TILE_SIZE)
 
-	if is_selected:
+	if drop_state != DROP_NONE and DROP_COLORS.has(drop_state):
+		polygon.color = DROP_COLORS[drop_state]
+	elif is_selected:
 		polygon.color = selected_tint
 	elif is_hovered:
 		polygon.color = hover_tint
 	else:
 		polygon.color = Color(0, 0, 0, 0)
+
+func set_drop_state(value: int) -> void:
+	if drop_state == value:
+		return
+	drop_state = value
+	update_visuals()
 
 func set_hex_type(type: HexType):
 	hex_type = type

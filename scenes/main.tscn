@@ -105,6 +105,26 @@ theme_override_styles/pressed = SubResource("StyleBoxFlat_start_pressed")
 theme_override_styles/focus = SubResource("StyleBoxFlat_start_normal")
 text = "Start Wave 1"
 
+[node name="MergeHintLabel" type="Label" parent="UI"]
+layout_mode = 3
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_top = -156.0
+offset_right = -40.0
+offset_bottom = -136.0
+grow_horizontal = 0
+grow_vertical = 0
+mouse_filter = 2
+theme_override_colors/font_color = Color(0.6, 0.68, 0.78, 1)
+theme_override_font_sizes/font_size = 12
+text = "Drag units to move · drop on same Lv to merge"
+horizontal_alignment = 1
+vertical_alignment = 1
+
 [connection signal="placement_finished" from="HexBoard" to="UI/UnitBar" method="on_placement_finished"]
 [connection signal="card_selected" from="UI/UnitBar" to="HexBoard" method="arm_placement"]
 [connection signal="pressed" from="UI/StartWaveButton" to="." method="_on_start_wave_pressed"]
