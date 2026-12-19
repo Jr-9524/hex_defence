@@ -25,6 +25,8 @@ const BALANCE := {
 	"drop_gold": 10,
 	"unit_radius": 16.0,      # px, unit body size used for melee contact
 	"enemy_body_scale": 1.5,  # enemy sprite half-width per unit of ENEMIES[...].radius
+	"enemy_aggro_hex": 4.0,   # monsters chase any ally unit within this many hex steps
+	"enemy_leash_hex": 5.0,   # ...and keep chasing that unit until it gets this far
 }
 
 const W := 1152.0
@@ -67,11 +69,16 @@ const ENEMIES := {
 	"ghost":  {"name": "Ghost",  "hp_mult": 1.2, "speed": 88.0,  "dmg": 10.0, "rate": 1.1, "scale": 3.2, "radius": 17.0},
 	"ogre":   {"name": "Ogre",   "hp_mult": 2.4, "speed": 52.0,  "dmg": 16.0, "rate": 1.5, "scale": 3.8, "radius": 23.0},
 }
+# Structures. "blocks": true = monsters stop and attack it like a unit.
+# tile = tiny_dungeon.png tile index shown on the shop card (and structure.tscn).
+# trap_dmg = damage when a monster steps onto the hex; trap_slow = slow amount
+# (0.55 = 55% slower) while a monster stands on the hex; row_dmg_bonus = extra
+# damage for units whose home hex is in the same row. Traps/totem don't block.
 const STRUCTURES := {
-	"wall": {"name": "Stone Wall", "cost": 35, "hp": 260.0, "desc": "Blocks monsters. Front line!"},
-	"spikes": {"name": "Spike Trap", "cost": 30, "hp": 100.0, "trap_dmg": 22.0, "desc": "Monsters walking over take damage"},
-	"frost_trap": {"name": "Frost Trap", "cost": 35, "hp": 100.0, "trap_slow": 0.55, "desc": "Monsters walking over are slowed"},
-	"totem": {"name": "War Totem", "cost": 55, "hp": 120.0, "desc": "Units in same row +12% damage"},
+	"wall": {"name": "Stone Wall", "cost": 35, "hp": 260.0, "blocks": true, "tile": 58, "desc": "Blocks monsters. Front line!"},
+	"spikes": {"name": "Spike Trap", "cost": 30, "hp": 100.0, "trap_dmg": 22.0, "tile": 62, "desc": "Monsters walking over take damage"},
+	"frost_trap": {"name": "Frost Trap", "cost": 35, "hp": 100.0, "trap_slow": 0.55, "tile": 56, "desc": "Monsters walking over are slowed"},
+	"totem": {"name": "War Totem", "cost": 55, "hp": 120.0, "row_dmg_bonus": 0.12, "tile": 66, "desc": "Units in same row +12% damage"},
 }
 const ITEMS := [
 	{"name": "Sharp Blades", "cost": 35, "desc": "Team damage +15%"},
@@ -95,3 +102,12 @@ static func melee_stop_distance(enemy_radius: float) -> float:
 ## Slightly larger than melee_stop_distance so melee units always get hit back.
 static func enemy_reach(enemy_radius: float) -> float:
 	return float(BALANCE["unit_radius"]) + enemy_radius * float(BALANCE["enemy_body_scale"]) + 8.0
+
+## Distance (px) within which a monster notices ally units and goes after them
+## instead of walking on to the gate. One hex step = board.get_hex_step().
+static func enemy_aggro(hex_step: float) -> float:
+	return float(BALANCE["enemy_aggro_hex"]) * hex_step
+
+## Distance (px) at which a monster gives up on a unit it was chasing.
+static func enemy_leash(hex_step: float) -> float:
+	return float(BALANCE["enemy_leash_hex"]) * hex_step

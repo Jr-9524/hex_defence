@@ -209,7 +209,15 @@ func _recompute_max_hp(fill_hp: bool) -> void:
 		hp = minf(hp, max_hp)
 
 func get_attack_mult() -> float:
-	return 1.0 + float(hex_bonus.get("attack_pct", 0.0))
+	var mult := 1.0 + float(hex_bonus.get("attack_pct", 0.0))
+	# War Totem structures add damage to every unit homed in the same row.
+	if is_instance_valid(board) and board.has_method("get_row_damage_bonus"):
+		mult += board.get_row_damage_bonus(cy)
+	return mult
+
+## A unit blocks its lane hex only while standing on it (at home).
+func is_blocker() -> bool:
+	return alive and at_home
 
 func get_defense_pct() -> float:
 	return float(hex_bonus.get("defense_pct", 0.0))

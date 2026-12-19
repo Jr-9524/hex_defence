@@ -80,13 +80,22 @@ func get_unit():
 			return child
 	return null
 
-## Cells crossed by the lane walker (units that left home are NOT blockers;
-## they fight monsters directly instead).
+func get_structure():
+	for child in get_children():
+		if child.get("is_structure") == true and child.get("alive") != false:
+			return child
+	return null
+
+## What stops monsters walking this hex: an at-home unit or a blocking
+## structure (wall). Traps and totems report is_blocker() == false.
 func get_blocker():
 	for child in get_children():
-		if child.has_method("take_damage") and child.get("alive") != false:
-			if child.get("at_home") == false:
-				continue
+		if child.get("alive") == false:
+			continue
+		if child.has_method("is_blocker"):
+			if child.is_blocker():
+				return child
+		elif child.has_method("take_damage"):
 			return child
 	return null
 

@@ -23,12 +23,14 @@ extends Node2D
 
 signal placement_finished
 signal unit_placed(type_name: String)
+signal structure_placed(type_name: String)
 
 var selected_cell = null
 var hovered_cell = null
 var was_mouse_pressed: bool = false
 var is_placing_unit: bool = false
 var placing_unit_type: String = "archer"
+var placing_kind: String = "unit"   # "unit" or "structure" (card being placed)
 
 # Runtime board cells (filled by generate_board) + horizontal spacing between columns.
 var cells: Array = []
@@ -40,6 +42,7 @@ const HEX_CELL_SCENE = preload("res://scenes/board/hex_cell.tscn")
 const HEX_CELL_SCRIPT = preload("res://scripts/board/hex_cell.gd")
 const HEX_TILESET: Texture2D = preload("res://assets/hex_tileset.png")
 const UNIT_SCENE = preload("res://scenes/units/unit.tscn")
+const STRUCTURE_SCENE = preload("res://scenes/structure.tscn")
 
 func _ready():
 	if Engine.is_editor_hint():
@@ -180,6 +183,43 @@ func get_units() -> Array:
 			result.append(u)
 	return result
 
+## All living structures currently on the board.
+func get_structures() -> Array:
+	var result: Array = []
+	for cell in cells:
+		var s = cell.get_structure()
+		if s != null:
+			result.append(s)
+	return result
+
+## Straight centreline y of a monster lane (row). Cells in one row alternate
+## between two y values because columns are staggered; the lane line runs
+## halfway between them so walkers move straight left instead of zigzagging
+## from hex centre to hex centre.
+func get_lane_y(row: int) -> float:
+	var lo := INF
+	var hi := -INF
+	for cell in cells:
+		if cell.grid_position.y != row:
+			continue
+		var y: float = cell.global_position.y
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+	if lo == INF:
+		return 0.0
+	return (lo + hi) * 0.5
+
+## Extra attack multiplier for units homed in `row` from structures (War Totem).
+func get_row_damage_bonus(row: int) -> float:
+	var bonus := 0.0
+	for cell in cells:
+		if cell.grid_position.y != row:
+			continue
+		var s = cell.get_structure()
+		if s != null:
+			bonus += s.get_row_damage_bonus()
+	return bonus
+
 ## Nearest hex cell to a world position.
 func world_to_hex(world_pos: Vector2) -> Vector2i:
 	var best_cell = null
@@ -245,6 +285,12 @@ func place_unit_on_cell(cell):
 		print("This hex is already occupied!")
 		return
 
+	if placing_kind == "structure" and Balance.STRUCTURES.has(placing_unit_type):
+		_place_structure_on_cell(cell)
+	else:
+		_place_unit_on_cell(cell)
+
+func _place_unit_on_cell(cell) -> void:
 	var unit_type := placing_unit_type
 	var data: Dictionary = Balance.UNITS[unit_type]
 
@@ -262,8 +308,30 @@ func place_unit_on_cell(cell):
 
 	print("Placed %s at %s" % [data["name"], cell.grid_position])
 
-func arm_unit_placement(type_name: String) -> void:
-	if type_name == "" or not Balance.UNITS.has(type_name):
+func _place_structure_on_cell(cell) -> void:
+	var structure_type := placing_unit_type
+	var data: Dictionary = Balance.STRUCTURES[structure_type]
+
+	var structure = STRUCTURE_SCENE.instantiate()
+
+	cell.add_child(structure)
+	structure.position = Vector2.ZERO
+	structure.setup(structure_type, cell.grid_position.x, cell.grid_position.y)
+	structure.apply_hex_bonus(cell.get_bonuses(), true)
+
+	cell.is_occupied = true
+	_finish_placement()
+	structure_placed.emit(structure_type)
+
+	print("Placed %s at %s" % [data["name"], cell.grid_position])
+
+## Arms placement for a unit or structure card. "" / unknown cancels.
+func arm_placement(type_name: String) -> void:
+	if Balance.UNITS.has(type_name):
+		placing_kind = "unit"
+	elif Balance.STRUCTURES.has(type_name):
+		placing_kind = "structure"
+	else:
 		is_placing_unit = false
 		placement_finished.emit()
 		return

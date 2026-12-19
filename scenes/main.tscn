@@ -44,4 +44,4 @@ layout_mode = 3
 anchors_preset = 0
 
 [connection signal="placement_finished" from="HexBoard" to="UI/UnitBar" method="on_placement_finished"]
-[connection signal="unit_selected" from="UI/UnitBar" to="HexBoard" method="arm_unit_placement"]
+[connection signal="card_selected" from="UI/UnitBar" to="HexBoard" method="arm_placement"]

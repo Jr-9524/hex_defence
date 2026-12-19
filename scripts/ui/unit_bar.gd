@@ -1,8 +1,8 @@
 extends Control
 ## Bottom unit/structure bar: Units | Structures tabs above a row of cards.
-## Built in code. Emits unit_selected(type) ("" cancels) for the board.
+## Built in code. Emits card_selected(type_name) ("" cancels) for the board.
 
-signal unit_selected(type_name: String)
+signal card_selected(type_name: String)
 
 const UnitCardScript := preload("res://scripts/ui/unit_card.gd")
 
@@ -103,6 +103,10 @@ func _refresh_tabs() -> void:
 func _on_tab_pressed(tab: String) -> void:
 	if tab == _active_tab:
 		return
+	# Switching tabs drops whatever card was armed (unit or structure).
+	if _armed_type != "":
+		_armed_type = ""
+		card_selected.emit("")
 	_active_tab = tab
 	_refresh_tabs()
 	_populate(tab)
@@ -118,13 +122,11 @@ func _populate(tab: String) -> void:
 			var data: Dictionary = Balance.UNITS[type_name]
 			_add_card(type_name, data["name"], _unit_stat_line(data), int(data["cost"]), int(data["tile"]), false)
 	else:
-		# Structures are shown for reference; placing them is not hooked up yet.
 		for type_name in Balance.STRUCTURES:
 			var data: Dictionary = Balance.STRUCTURES[type_name]
-			_add_card(type_name, data["name"], "HP %d" % int(round(float(data["hp"]))), int(data["cost"]), -1, true)
+			_add_card(type_name, data["name"], _structure_stat_line(data), int(data["cost"]), int(data.get("tile", -1)), false)
 
-	if tab == "units" and _armed_type != "":
-		_refresh_selection()
+	_refresh_selection()
 
 func _add_card(type_name: String, title: String, stat_line: String, cost: int, icon_tile: int, disabled: bool) -> void:
 	var card = UnitCardScript.new()
@@ -143,15 +145,24 @@ func _unit_stat_line(d: Dictionary) -> String:
 		return "Heals %d/s" % int(round(float(d["heal"]) / float(d["rate"])))
 	return "ATK %d · Range %d" % [int(round(float(d["dmg"]))), int(d.get("range_hex", 1))]
 
+func _structure_stat_line(d: Dictionary) -> String:
+	if float(d.get("trap_dmg", 0.0)) > 0.0:
+		return "%d dmg on hex" % int(round(float(d["trap_dmg"])))
+	if float(d.get("trap_slow", 0.0)) > 0.0:
+		return "Slows %d%% on hex" % int(round(float(d["trap_slow"]) * 100.0))
+	if float(d.get("row_dmg_bonus", 0.0)) > 0.0:
+		return "Row +%d%% dmg" % int(round(float(d["row_dmg_bonus"]) * 100.0))
+	return "Blocks · HP %d" % int(round(float(d["hp"])))
+
 func _on_card_picked(type_name: String) -> void:
 	if _armed_type == type_name:
 		_armed_type = ""
 		_refresh_selection()
-		unit_selected.emit("")
+		card_selected.emit("")
 		return
 	_armed_type = type_name
 	_refresh_selection()
-	unit_selected.emit(type_name)
+	card_selected.emit(type_name)
 
 func _refresh_selection() -> void:
 	for type_name in _cards:

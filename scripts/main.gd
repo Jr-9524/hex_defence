@@ -38,19 +38,30 @@ func _ready() -> void:
 	base_hp = int(Balance.BALANCE["base_hp"])
 	intermission = FIRST_WAVE_DELAY
 	board.unit_placed.connect(_on_unit_placed)
-	unit_bar.unit_selected.connect(_on_unit_selected)
+	board.structure_placed.connect(_on_structure_placed)
+	unit_bar.card_selected.connect(_on_card_selected)
 	relics_label.text = "Relics: none"
 	_update_hud()
 
 # ---------- Shop / placement ----------
 
-func _on_unit_selected(type_name: String) -> void:
+func _card_data(type_name: String) -> Dictionary:
+	if Balance.UNITS.has(type_name):
+		return Balance.UNITS[type_name]
+	if Balance.STRUCTURES.has(type_name):
+		return Balance.STRUCTURES[type_name]
+	return {}
+
+func _on_card_selected(type_name: String) -> void:
 	if type_name == "":
 		return
 	if game_over:
 		board.cancel_placement()
 		return
-	var data: Dictionary = Balance.UNITS[type_name]
+	var data: Dictionary = _card_data(type_name)
+	if data.is_empty():
+		board.cancel_placement()
+		return
 	var cost := int(data["cost"])
 	if cost > gold:
 		board.cancel_placement()
@@ -58,6 +69,10 @@ func _on_unit_selected(type_name: String) -> void:
 
 func _on_unit_placed(type_name: String) -> void:
 	var data: Dictionary = Balance.UNITS[type_name]
+	gold = maxi(0, gold - int(data["cost"]))
+
+func _on_structure_placed(type_name: String) -> void:
+	var data: Dictionary = Balance.STRUCTURES[type_name]
 	gold = maxi(0, gold - int(data["cost"]))
 
 # ---------- Waves ----------
@@ -134,7 +149,8 @@ func _spawn_next() -> void:
 
 	var enemy = ENEMY_SCENE.instantiate()
 	add_child(enemy)
-	enemy.global_position = front.global_position + Vector2(SPAWN_DISTANCE, 0.0)
+	# Spawn on the straight lane centreline so the walk into the board is level.
+	enemy.global_position = Vector2(front.global_position.x + SPAWN_DISTANCE, board.get_lane_y(row))
 	enemy.setup(type_name, board, row, _enemy_max_hp(type_name, is_elite, is_boss), is_elite, is_boss)
 	enemy.reached_base.connect(_on_enemy_reached_base)
 	enemies.append(enemy)
@@ -226,12 +242,15 @@ func _find_target(unit, range_px: float):
 			best = e
 	return best
 
+## Lowest-HP living ally other than the healer itself. The healer cannot heal
+## itself, otherwise a lone healer out-heals a single weak monster forever
+## (an endless wave stalemate).
 func _find_heal_target(unit, range_px: float, units: Array):
 	var best = null
 	var best_ratio := 0.999
 	var limit: float = range_px + 1.0
 	for other in units:
-		if not other.alive:
+		if other == unit or not other.alive:
 			continue
 		var d: float = unit.global_position.distance_to(other.global_position)
 		if d > limit:
@@ -256,6 +275,7 @@ func _fire(unit, data: Dictionary, target) -> void:
 func _flash(text: String, time: float = 2.0) -> void:
 	_flash_text = text
 	_flash_t = time
+	_update_hud(0.0)  # show immediately, not one frame late
 
 func _update_hud(delta: float = 0.0) -> void:
 	stats_label.text = "Wave %d   Gold %d   Base %d" % [wave, gold, base_hp]
