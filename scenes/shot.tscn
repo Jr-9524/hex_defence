@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://bc524r43ifcxk"]
+
+[ext_resource type="Script" uid="uid://c6k7otfb8nbqf" path="res://scripts/shot.gd" id="1_ta7u2"]
+
+[node name="Shot" type="Node2D" unique_id=1529331281]
+script = ExtResource("1_ta7u2")
+
+[node name="Dot" type="Polygon2D" parent="." unique_id=1067563095]

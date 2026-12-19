@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://dv0rh2y1tg75c"]
+
+[ext_resource type="Script" uid="uid://b2lt7q58lj20a" path="res://scripts/board/hex_board.gd" id="1_rtag1"]
+
+[node name="HexBoard" type="Node2D" unique_id=475224698]
+script = ExtResource("1_rtag1")

@@ -1,0 +1,6 @@
+[gd_scene format=3 uid="uid://v04g0om8utb5"]
+
+[ext_resource type="Script" uid="uid://76qfrhw8hcev" path="res://scripts/fx_text.gd" id="1_twgwj"]
+
+[node name="FxText" type="Label" unique_id=855160375]
+script = ExtResource("1_twgwj")

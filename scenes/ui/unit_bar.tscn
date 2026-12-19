@@ -1,0 +1,6 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scripts/ui/unit_bar.gd" id="1_unitbar"]
+
+[node name="UnitBar" type="Control"]
+script = ExtResource("1_unitbar")

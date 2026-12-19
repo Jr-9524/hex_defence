@@ -1,0 +1,101 @@
+[gd_scene format=3 uid="uid://d38t0sbqlk1dy"]
+
+[ext_resource type="Script" uid="uid://dnn645erej32e" path="res://scripts/enemies/enemy.gd" id="1_8e3ao"]
+[ext_resource type="Texture2D" uid="uid://ccpj3216ttwrl" path="res://assets/tiny_dungeon.png" id="2_38ino"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_slime"]
+atlas = ExtResource("2_38ino")
+region = Rect2(0, 144, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_goblin"]
+atlas = ExtResource("2_38ino")
+region = Rect2(64, 144, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_imp"]
+atlas = ExtResource("2_38ino")
+region = Rect2(32, 144, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ogre"]
+atlas = ExtResource("2_38ino")
+region = Rect2(16, 144, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_ghost"]
+atlas = ExtResource("2_38ino")
+region = Rect2(16, 160, 16, 16)
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_spider"]
+atlas = ExtResource("2_38ino")
+region = Rect2(32, 160, 16, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_c4w8v"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_slime")
+}],
+"loop": 1,
+"name": &"slime",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_goblin")
+}],
+"loop": 1,
+"name": &"goblin",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_imp")
+}],
+"loop": 1,
+"name": &"imp",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_spider")
+}],
+"loop": 1,
+"name": &"spider",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ghost")
+}],
+"loop": 1,
+"name": &"ghost",
+"speed": 5.0
+}, {
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_ogre")
+}],
+"loop": 1,
+"name": &"ogre",
+"speed": 5.0
+}]
+
+[node name="Enemy" type="Node2D" unique_id=1346906674]
+script = ExtResource("1_8e3ao")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=762660504]
+scale = Vector2(3.2, 3.2)
+sprite_frames = SubResource("SpriteFrames_c4w8v")
+animation = &"slime"
+
+[node name="HpBarBg" type="ColorRect" parent="." unique_id=472247]
+offset_left = -17.0
+offset_top = -38.0
+offset_right = 17.0
+offset_bottom = -32.0
+color = Color(0.1, 0.1, 0.1, 0.75)
+
+[node name="HpBar" type="ColorRect" parent="." unique_id=488368453]
+offset_left = -17.0
+offset_top = -38.0
+offset_right = 17.0
+offset_bottom = -32.0
+color = Color(0.86, 0.16, 0.16, 1)

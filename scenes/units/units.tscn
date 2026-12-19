@@ -1,0 +1,8 @@
+[gd_scene format=3 uid="uid://g8vb7dtngedb"]
+
+[ext_resource type="Script" uid="uid://cwo65prchh32u" path="res://scripts/units/unit.gd" id="1_cfhdv"]
+
+[node name="Unit" type="Area2D" unique_id=1701769499]
+script = ExtResource("1_cfhdv")
+
+[node name="Polygon2D" type="Polygon2D" parent="." unique_id=6864813]

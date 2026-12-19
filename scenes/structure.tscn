@@ -1,0 +1,56 @@
+[gd_scene format=3 uid="uid://8caf3y0vlf1f"]
+
+[ext_resource type="Script" uid="uid://cstmq0r3op4ip" path="res://scripts/structure.gd" id="1_8t6i7"]
+[ext_resource type="Texture2D" uid="uid://ccpj3216ttwrl" path="res://assets/tiny_dungeon.png" id="1_cjacc"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_8t6i7"]
+atlas = ExtResource("1_cjacc")
+region = Rect2(16, 80, 16, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_q0asl"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_8t6i7")
+}],
+"loop": 1,
+"name": &"wall",
+"speed": 5.0
+}]
+
+[node name="Structure" type="Node2D" unique_id=1533451627]
+script = ExtResource("1_8t6i7")
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=523980195]
+scale = Vector2(3.5, 3.5)
+sprite_frames = SubResource("SpriteFrames_q0asl")
+animation = &"wall"
+
+[node name="WallRect" type="ColorRect" parent="." unique_id=710032464]
+offset_left = -36.0
+offset_top = -36.0
+offset_right = 36.0
+offset_bottom = 36.0
+color = Color(0.3515629, 0.3515629, 0.35156286, 1)
+
+[node name="HpBarBg" type="ColorRect" parent="." unique_id=2016583246]
+offset_left = -28.0
+offset_top = -46.0
+offset_right = 28.0
+offset_bottom = -39.0
+color = Color(0.0018410678, 0.0018410682, 0.0018410678, 1)
+
+[node name="HpBar" type="ColorRect" parent="." unique_id=1313514315]
+offset_left = -28.0
+offset_top = -46.0
+offset_right = 28.0
+offset_bottom = -39.0
+color = Color(1, 1, 0.02745098, 1)
+
+[node name="NameLabel" type="Label" parent="." unique_id=793521964]
+offset_left = -32.0
+offset_top = -65.0
+offset_right = 35.0
+offset_bottom = -42.0
+theme_override_font_sizes/font_size = 13
+text = "Stone Wall"

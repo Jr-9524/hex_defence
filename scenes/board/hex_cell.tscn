@@ -1,0 +1,20 @@
+[gd_scene format=3 uid="uid://72sekxubhe27"]
+
+[ext_resource type="Script" uid="uid://dg58r0unrqd3y" path="res://scripts/board/hex_cell.gd" id="1_feusg"]
+
+[node name="HexCell" type="Area2D" unique_id=484117244]
+script = ExtResource("1_feusg")
+normal_color = Color(0.25, 0.35, 0.45, 1)
+hover_color = Color(0.4, 0.55, 0.7, 1)
+selected_color = Color(0.85, 0.7, 0.3, 1)
+frontline_color = Color(0.55, 0.25, 0.25, 1)
+
+[node name="Polygon2D" type="Polygon2D" parent="." unique_id=2140806965]
+color = Color(0.25, 0.35, 0.45, 1)
+polygon = PackedVector2Array(48, 0, 24, 41.569218, -24, 41.569218, -48, 5.8781105e-15, -24, -41.569218, 24, -41.569218)
+
+[node name="CollisionPolygon2D" type="CollisionPolygon2D" parent="." unique_id=1988095894]
+polygon = PackedVector2Array(48, 0, 24, 41.569218, -24, 41.569218, -48, 5.8781105e-15, -24, -41.569218, 24, -41.569218)
+
+[connection signal="mouse_entered" from="." to="." method="_on_mouse_entered"]
+[connection signal="mouse_exited" from="." to="." method="_on_mouse_exited"]

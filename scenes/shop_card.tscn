@@ -1,0 +1,11 @@
+[gd_scene format=3 uid="uid://p3frnmetq7ji"]
+
+[ext_resource type="Script" uid="uid://bk71a2idbast4" path="res://scripts/shop_card.gd" id="1_pce6i"]
+
+[node name="ShopCard" type="Button" unique_id=355068968]
+custom_minimum_size = Vector2(250, 84)
+offset_right = 250.0
+offset_bottom = 84.0
+theme_override_font_sizes/font_size = 17
+autowrap_mode = 2
+script = ExtResource("1_pce6i")

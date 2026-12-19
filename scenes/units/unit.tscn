@@ -1,0 +1,52 @@
+[gd_scene format=3 uid="uid://bacmemxrxgu1u"]
+
+[ext_resource type="Texture2D" uid="uid://ccpj3216ttwrl" path="res://assets/tiny_dungeon.png" id="1_o7ajc"]
+[ext_resource type="Script" uid="uid://df31jk3fmwmyb" path="res://scripts/unit.gd" id="2_k673f"]
+
+[sub_resource type="AtlasTexture" id="AtlasTexture_k673f"]
+atlas = ExtResource("1_o7ajc")
+region = Rect2(32, 128, 16, 16)
+
+[sub_resource type="SpriteFrames" id="SpriteFrames_lf63s"]
+animations = [{
+"frames": [{
+"duration": 1.0,
+"texture": SubResource("AtlasTexture_k673f")
+}],
+"loop": 1,
+"name": &"Soldier",
+"speed": 5.0
+}]
+
+[node name="Unit" type="Node2D" unique_id=1326604718]
+script = ExtResource("2_k673f")
+
+[node name="BaseCircle" type="Polygon2D" parent="." unique_id=1838158575]
+color = Color(0.84154505, 0.15011361, 0.20105451, 1)
+
+[node name="AnimatedSprite2D" type="AnimatedSprite2D" parent="." unique_id=2021701551]
+position = Vector2(0, -4)
+scale = Vector2(3.5, 3.5)
+sprite_frames = SubResource("SpriteFrames_lf63s")
+animation = &"Soldier"
+
+[node name="HpBarBg" type="ColorRect" parent="." unique_id=1627547103]
+offset_left = -28.0
+offset_top = -42.0
+offset_right = 28.0
+offset_bottom = -35.0
+color = Color(0.003921569, 0.003921569, 0.003921569, 0.21568628)
+
+[node name="HpBar" type="ColorRect" parent="." unique_id=268162463]
+offset_left = -28.0
+offset_top = -42.0
+offset_right = 28.0
+offset_bottom = -35.0
+color = Color(5.0055983e-06, 0.75302136, 0.18216828, 1)
+
+[node name="InfoLabel" type="Label" parent="." unique_id=1125358355]
+offset_left = -27.0
+offset_top = -67.0
+offset_right = 47.0
+offset_bottom = -44.0
+text = "Lv1 blade"
