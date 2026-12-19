@@ -32,6 +32,11 @@ var is_placing_unit: bool = false
 var placing_unit_type: String = "archer"
 var placing_kind: String = "unit"   # "unit" or "structure" (card being placed)
 
+# Overtime rage multipliers pushed here by main.gd (1.0 = normal). Units and
+# monsters read them from the board.
+var rage_damage_mult := 1.0
+var rage_speed_mult := 1.0
+
 # Runtime board cells (filled by generate_board) + horizontal spacing between columns.
 var cells: Array = []
 var _horizontal_step: float = 60.0

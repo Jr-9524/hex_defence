@@ -20,7 +20,9 @@ const BALANCE := {
 	"round_bonus_base": 18,
 	"round_bonus_per_round": 3,
 	"heal_between_rounds": 0.5,
-	"enrage_after_sec": 60.0, # anti-stall
+	"overtime_start_sec": 30.0,      # a wave running this long enters overtime
+	"overtime_dmg_per_sec": 0.10,    # +10% damage per full overtime second (both sides)
+	"overtime_speed_per_sec": 0.10,  # +10% attack speed per full overtime second (both sides)
 	"drop_chance": 0.08,
 	"drop_gold": 10,
 	"unit_radius": 16.0,      # px, unit body size used for melee contact
@@ -111,3 +113,12 @@ static func enemy_aggro(hex_step: float) -> float:
 ## Distance (px) at which a monster gives up on a unit it was chasing.
 static func enemy_leash(hex_step: float) -> float:
 	return float(BALANCE["enemy_leash_hex"]) * hex_step
+
+## Overtime rage: additive multipliers that grow by one step every full second
+## of overtime. Both monsters and player units use the same rage (damage,
+## attack speed; healer power counts as its damage).
+static func rage_damage_mult(rage_seconds: int) -> float:
+	return 1.0 + float(BALANCE["overtime_dmg_per_sec"]) * float(maxi(rage_seconds, 0))
+
+static func rage_speed_mult(rage_seconds: int) -> float:
+	return 1.0 + float(BALANCE["overtime_speed_per_sec"]) * float(maxi(rage_seconds, 0))

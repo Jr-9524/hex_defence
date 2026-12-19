@@ -4,6 +4,42 @@
 [ext_resource type="PackedScene" uid="uid://dv0rh2y1tg75c" path="res://scenes/board/hex_board.tscn" id="2_tipki"]
 [ext_resource type="PackedScene" path="res://scenes/ui/unit_bar.tscn" id="7_unitbar"]
 
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_start_normal"]
+bg_color = Color(0.15, 0.4, 0.25, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.5, 0.82, 0.56, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_start_hover"]
+bg_color = Color(0.2, 0.52, 0.32, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.5, 0.82, 0.56, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
+[sub_resource type="StyleBoxFlat" id="StyleBoxFlat_start_pressed"]
+bg_color = Color(0.11, 0.32, 0.2, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.5, 0.82, 0.56, 1)
+corner_radius_top_left = 12
+corner_radius_top_right = 12
+corner_radius_bottom_right = 12
+corner_radius_bottom_left = 12
+
 [node name="Main" type="Node2D" unique_id=1101083672]
 script = ExtResource("1_itxqv")
 
@@ -43,5 +79,32 @@ text = ""
 layout_mode = 3
 anchors_preset = 0
 
+[node name="StartWaveButton" type="Button" parent="UI"]
+layout_mode = 3
+anchors_preset = 3
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_left = -330.0
+offset_top = -132.0
+offset_right = -40.0
+offset_bottom = -80.0
+grow_horizontal = 0
+grow_vertical = 0
+focus_mode = 0
+mouse_default_cursor_shape = 2
+theme_override_colors/font_color = Color(0.96, 1, 0.96, 1)
+theme_override_colors/font_pressed_color = Color(0.96, 1, 0.96, 1)
+theme_override_colors/font_hover_color = Color(0.96, 1, 0.96, 1)
+theme_override_colors/font_focus_color = Color(0.96, 1, 0.96, 1)
+theme_override_font_sizes/font_size = 21
+theme_override_styles/normal = SubResource("StyleBoxFlat_start_normal")
+theme_override_styles/hover = SubResource("StyleBoxFlat_start_hover")
+theme_override_styles/pressed = SubResource("StyleBoxFlat_start_pressed")
+theme_override_styles/focus = SubResource("StyleBoxFlat_start_normal")
+text = "Start Wave 1"
+
 [connection signal="placement_finished" from="HexBoard" to="UI/UnitBar" method="on_placement_finished"]
 [connection signal="card_selected" from="UI/UnitBar" to="HexBoard" method="arm_placement"]
+[connection signal="pressed" from="UI/StartWaveButton" to="." method="_on_start_wave_pressed"]

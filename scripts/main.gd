@@ -4,9 +4,8 @@ extends Node2D
 
 const ENEMY_SCENE = preload("res://scenes/enemies/enemy.tscn")
 const SHOT_SCENE = preload("res://scenes/shot.tscn")
+const ROUND_STATS_SCRIPT = preload("res://scripts/ui/round_stats.gd")
 
-const FIRST_WAVE_DELAY := 6.0   # seconds to place units before wave 1
-const INTERMISSION := 5.0       # seconds between waves
 const SPAWN_DISTANCE := 760.0   # px right of the frontline cell where monsters spawn
 const SHOT_COLORS := {
 	"blade": Color(0.82, 0.9, 1.0),
@@ -19,28 +18,39 @@ const SHOT_COLORS := {
 @onready var relics_label: Label = $UI/RelicsLabel
 @onready var stats_label: Label = $UI/StatsLabel
 @onready var msg_label: Label = $UI/MsgLabel
+@onready var start_button: Button = $UI/StartWaveButton
 
 var gold := 0
 var base_hp := 0
 var wave := 0
-var wave_active := false
-var intermission := 0.0
+var wave_active := false     # false = preparing; the next wave starts only when the player presses Start Wave
 var spawn_queue: Array = []     # [{type, elite, boss}, ...]
 var spawn_timer := 0.0
 var spawn_interval := 1.0
 var enemies: Array = []
 var game_over := false
+var wave_elapsed := 0.0      # seconds the current wave has been running
+var overtime := false        # wave has passed overtime_start_sec and both sides rage
+var rage_steps := 0          # full seconds of overtime (each step adds a rage tick)
 var _flash_text := ""
 var _flash_t := 0.0
+var round_stats = null        # right-side Round N stats panel (round_stats.gd)
+var _unit_stats: Dictionary = {}  # unit instance id -> current round stat entry
 
 func _ready() -> void:
 	gold = int(Balance.BALANCE["start_gold"])
 	base_hp = int(Balance.BALANCE["base_hp"])
-	intermission = FIRST_WAVE_DELAY
 	board.unit_placed.connect(_on_unit_placed)
 	board.structure_placed.connect(_on_structure_placed)
 	unit_bar.card_selected.connect(_on_card_selected)
 	relics_label.text = "Relics: none"
+	round_stats = ROUND_STATS_SCRIPT.new()
+	round_stats.name = "RoundStats"
+	$UI.add_child(round_stats)
+	# StartWaveButton lives in scenes/main.tscn (UI/StartWaveButton); its
+	# `pressed` signal is wired to _on_start_wave_pressed in the scene.
+	_reset_rage()
+	_sync_start_button()
 	_update_hud()
 
 # ---------- Shop / placement ----------
@@ -70,6 +80,7 @@ func _on_card_selected(type_name: String) -> void:
 func _on_unit_placed(type_name: String) -> void:
 	var data: Dictionary = Balance.UNITS[type_name]
 	gold = maxi(0, gold - int(data["cost"]))
+	_sync_unit_stats()
 
 func _on_structure_placed(type_name: String) -> void:
 	var data: Dictionary = Balance.STRUCTURES[type_name]
@@ -79,10 +90,13 @@ func _on_structure_placed(type_name: String) -> void:
 
 func _update_wave(delta: float) -> void:
 	if not wave_active:
-		intermission -= delta
-		if intermission <= 0.0:
-			_start_wave()
+		# Preparing: the next wave only starts when the player presses the
+		# Start Wave button (no countdown, no auto-start).
+		wave_elapsed = 0.0
 		return
+
+	wave_elapsed += delta
+	_update_rage()
 
 	if not spawn_queue.is_empty():
 		spawn_timer -= delta
@@ -93,13 +107,62 @@ func _update_wave(delta: float) -> void:
 	if spawn_queue.is_empty() and enemies.is_empty():
 		_finish_wave()
 
+## Player pressed the bottom-right button: begin the next wave now.
+func _on_start_wave_pressed() -> void:
+	if wave_active or game_over:
+		return
+	_start_wave()
+
+## Called whenever the wave state changes: the button is shown only while
+## preparing (between waves / before wave 1), never mid-wave or after defeat.
+func _sync_start_button() -> void:
+	if start_button == null:
+		return
+	start_button.visible = not wave_active and not game_over
+	start_button.text = "Start Wave %d" % (wave + 1)
+
 func _start_wave() -> void:
+	if wave_active or game_over:
+		return
+	_reset_rage()
+	_reset_round_stats()
+	if round_stats != null:
+		round_stats.hide_summary()
 	wave += 1
 	wave_active = true
 	_build_wave(wave)
 	spawn_timer = 0.5
 	spawn_interval = maxf(0.55, 1.05 - wave * 0.03)
+	_sync_start_button()
 	_flash("Wave %d incoming!" % wave, 1.5)
+
+## Back to normal (no rage). Called when a wave starts, ends, or the run ends.
+func _reset_rage() -> void:
+	wave_elapsed = 0.0
+	overtime = false
+	rage_steps = 0
+	if board != null:
+		board.rage_damage_mult = 1.0
+		board.rage_speed_mult = 1.0
+
+## Overtime: once a wave has run overtime_start_sec, every full second past
+## that adds one rage step. Both monsters and player units get the same
+## additive damage and attack-speed multipliers from board.rage_*_mult.
+func _update_rage() -> void:
+	var start := float(Balance.BALANCE["overtime_start_sec"])
+	var was_overtime := overtime
+	var steps := 0
+	if wave_active and wave_elapsed >= start:
+		steps = int(floor(wave_elapsed - start)) + 1
+	overtime = steps > 0
+	rage_steps = steps
+	board.rage_damage_mult = Balance.rage_damage_mult(steps)
+	board.rage_speed_mult = Balance.rage_speed_mult(steps)
+	if overtime and not was_overtime:
+		_flash("OVERTIME! Both sides: +%d%% damage, +%d%% attack speed" % [
+			roundi((board.rage_damage_mult - 1.0) * 100.0),
+			roundi((board.rage_speed_mult - 1.0) * 100.0),
+		], 2.0)
 
 func _build_wave(round_num: int) -> void:
 	spawn_queue.clear()
@@ -168,6 +231,7 @@ func _game_over() -> void:
 	game_over = true
 	wave_active = false
 	spawn_queue.clear()
+	_reset_rage()
 	board.cancel_placement()
 	# Freeze the battlefield so nothing keeps walking behind the message.
 	for e in enemies:
@@ -175,13 +239,17 @@ func _game_over() -> void:
 			e.set_process(false)
 	for u in board.get_units():
 		u.set_process(false)
+	_sync_start_button()
+	_show_round_summary()
 
 func _finish_wave() -> void:
 	wave_active = false
+	_reset_rage()
+	_sync_start_button()
+	_show_round_summary()
 	var b: Dictionary = Balance.BALANCE
 	var reward := int(b["round_bonus_base"]) + (wave - 1) * int(b["round_bonus_per_round"])
 	gold += reward
-	intermission = INTERMISSION
 	var heal_frac := float(b.get("heal_between_rounds", 0.0))
 	if heal_frac > 0.0:
 		for u in board.get_units():
@@ -202,18 +270,24 @@ func _update_combat(delta: float) -> void:
 	if units.is_empty():
 		return
 	var hex_step: float = board.get_hex_step()
+	var speed_mult: float = maxf(1.0, float(board.rage_speed_mult))
+	var dmg_mult: float = maxf(1.0, float(board.rage_damage_mult))
 	for u in units:
 		u.cd -= delta
 		if u.cd > 0.0:
 			continue
 		var data: Dictionary = Balance.UNITS[u.type]
 		var range_px: float = float(data.get("range_hex", 1)) * hex_step
-		var rate := float(data["rate"])
+		var rate := float(data["rate"]) / speed_mult
 
 		if float(data.get("heal", 0.0)) > 0.0:
 			var patient = _find_heal_target(u, range_px, units)
 			if patient != null:
-				patient.heal(float(data["heal"]))
+				var before_heal: float = patient.hp
+				patient.heal(float(data["heal"]) * dmg_mult)
+				var healed: float = maxf(patient.hp - before_heal, 0.0)
+				if healed > 0.0:
+					record_unit_heal(u.get_instance_id(), healed)
 				u.cd = rate
 			continue
 
@@ -268,7 +342,78 @@ func _fire(unit, data: Dictionary, target) -> void:
 	var tag: String = str(data.get("tag", "blade"))
 	var color: Color = SHOT_COLORS.get(tag, Color.WHITE)
 	var splash_px: float = float(data.get("splash_hex", 0.0)) * float(board.hex_size) * 2.0
-	shot.setup(target, unit.get_attack(), splash_px, float(data.get("slow", 0.0)), color)
+	var damage_kind := "magic" if str(data.get("type", "physical")) == "magic" else "physical"
+	shot.setup(target, unit.get_attack(), splash_px, float(data.get("slow", 0.0)), color, unit.get_instance_id(), damage_kind)
+
+# ---------- Round stats ----------
+# _unit_stats holds one entry per unit for the current round (dead units stay
+# listed until the next round starts). The summary panel appears when a wave
+# ends and on game over; the next wave resets everything.
+
+func record_unit_damage(source_key: int, kind: String, amount: float, killed: bool) -> void:
+	if amount <= 0.0 and not killed:
+		return
+	var entry = _unit_stats.get(source_key)
+	if entry == null:
+		return
+	if kind == "magic":
+		entry["magic"] = float(entry["magic"]) + maxf(amount, 0.0)
+	else:
+		entry["phys"] = float(entry["phys"]) + maxf(amount, 0.0)
+	if killed:
+		entry["kills"] = int(entry["kills"]) + 1
+
+func record_unit_damage_taken(unit_key: int, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var entry = _unit_stats.get(unit_key)
+	if entry == null:
+		return
+	entry["taken"] = float(entry["taken"]) + amount
+
+func record_unit_heal(source_key: int, amount: float) -> void:
+	if amount <= 0.0:
+		return
+	var entry = _unit_stats.get(source_key)
+	if entry == null:
+		return
+	entry["heal"] = float(entry["heal"]) + amount
+
+func _register_unit_stats(unit) -> void:
+	if unit == null or not is_instance_valid(unit):
+		return
+	var key: int = unit.get_instance_id()
+	if _unit_stats.has(key):
+		return
+	var type_name := str(unit.get("type"))
+	var data: Dictionary = Balance.UNITS.get(type_name, {})
+	var lvl_value := int(unit.get("lvl"))
+	_unit_stats[key] = {
+		"name": "Lv%d %s" % [lvl_value, str(data.get("name", type_name))],
+		"col": int(unit.get("cx")),
+		"row": int(unit.get("cy")),
+		"kills": 0,
+		"phys": 0.0,
+		"magic": 0.0,
+		"taken": 0.0,
+		"heal": 0.0,
+	}
+
+func _sync_unit_stats() -> void:
+	for u in board.get_units():
+		_register_unit_stats(u)
+
+func _reset_round_stats() -> void:
+	_unit_stats.clear()
+	_sync_unit_stats()
+
+func _show_round_summary() -> void:
+	if round_stats == null:
+		return
+	var rows: Array = []
+	for key in _unit_stats:
+		rows.append(_unit_stats[key])
+	round_stats.show_summary(wave, rows)
 
 # ---------- HUD / loop ----------
 
@@ -278,7 +423,17 @@ func _flash(text: String, time: float = 2.0) -> void:
 	_update_hud(0.0)  # show immediately, not one frame late
 
 func _update_hud(delta: float = 0.0) -> void:
-	stats_label.text = "Wave %d   Gold %d   Base %d" % [wave, gold, base_hp]
+	var stats := "Wave %d   Gold %d   Base %d" % [wave, gold, base_hp]
+	if overtime:
+		# Compact so it never runs into MsgLabel at x=650 (the stats label starts
+		# at x=150; "+70%" leaves plenty of room even with 5-digit gold).
+		var dmg_pct := roundi((float(board.rage_damage_mult) - 1.0) * 100.0)
+		var spd_pct := roundi((float(board.rage_speed_mult) - 1.0) * 100.0)
+		if dmg_pct == spd_pct:
+			stats += "   OVERTIME +%d%%" % dmg_pct
+		else:
+			stats += "   OVERTIME +%d%%/+%d%%" % [dmg_pct, spd_pct]
+	stats_label.text = stats
 	if game_over:
 		msg_label.text = "GAME OVER — press R to restart"
 		return
@@ -287,9 +442,14 @@ func _update_hud(delta: float = 0.0) -> void:
 		msg_label.text = _flash_text
 		return
 	if not wave_active:
-		msg_label.text = "Wave %d starts in %ds — place your units!" % [wave + 1, int(ceil(maxf(intermission, 0.0)))]
+		if wave == 0:
+			msg_label.text = "Place your units, then press Start Wave 1"
+		else:
+			msg_label.text = "Prepare your defence — then press Start Wave %d" % (wave + 1)
 	else:
 		msg_label.text = "Wave %d — %d enemies left" % [wave, spawn_queue.size() + enemies.size()]
+		if overtime:
+			msg_label.text += " — OVERTIME!"
 
 func _process(delta: float) -> void:
 	_prune_enemies()

@@ -8,8 +8,6 @@ extends Node2D
 ## monsters left it hurries back to its home hex.
 
 const SPRITE_BASE_Y := -4.0
-const RETURN_SPEED_MULT := 2.2
-const RETURN_SPEED_MIN := 170.0
 const ALLY_SPACING := 32.0   # px, units keep this much room from each other
 
 var type := "archer"
@@ -35,6 +33,7 @@ var can_advance := true
 
 var _moving := false
 var _bob_t := 0.0
+var _stats_host = null   # main.gd, for round damage-taken tracking
 
 @onready var sprite: AnimatedSprite2D = $AnimatedSprite2D
 @onready var hp_bar: ColorRect = $HpBar
@@ -52,6 +51,10 @@ func _ready() -> void:
 		cell = parent
 		home_pos = cell.global_position
 		board = cell.get_parent()
+		if board != null:
+			var host = board.get_parent()
+			if host != null and host.has_method("record_unit_damage_taken"):
+				_stats_host = host
 	refresh()
 
 func setup(p_type: String, p_cx: int, p_cy: int, p_lvl: int, p_max_hp: float) -> void:
@@ -139,20 +142,15 @@ func _stop_distance(target) -> float:
 	var enemy_radius: float = float(target.get("radius")) if target != null else 17.0
 	return Balance.melee_stop_distance(enemy_radius)
 
-func _return_home(delta: float) -> void:
+## With no monsters left the unit snaps straight back to its home hex instead
+## of walking back across the board.
+func _return_home(_delta: float = 0.0) -> void:
 	if at_home:
 		_moving = false
 		return
-	var dist: float = global_position.distance_to(home_pos)
-	var hurry: float = maxf(speed * RETURN_SPEED_MULT, RETURN_SPEED_MIN)
-	var step: float = hurry * delta
-	if dist <= maxf(step, 0.5):
-		global_position = home_pos
-		at_home = true
-		_moving = false
-		return
-	global_position = global_position.move_toward(home_pos, step)
-	_moving = true
+	global_position = home_pos
+	at_home = true
+	_moving = false
 
 ## Light push so units heading for the same monster stand next to each other
 ## instead of stacking on the exact same spot. Only applies away from home.
@@ -224,13 +222,25 @@ func get_defense_pct() -> float:
 
 func get_attack() -> float:
 	var d: Dictionary = Balance.UNITS[type]
-	return float(d.get("dmg", 0.0)) * get_attack_mult()
+	return float(d.get("dmg", 0.0)) * get_attack_mult() * _rage_damage()
+
+## Overtime rage (main.gd pushes it to the board): both sides hit harder.
+func _rage_damage() -> float:
+	if is_instance_valid(board):
+		var mult = board.get("rage_damage_mult")
+		if mult != null:
+			return float(mult)
+	return 1.0
 
 ## Called by monsters that are fighting this unit. Hex "defense_pct" reduces it.
 func take_damage(amount: float) -> void:
 	if not alive:
 		return
+	var before: float = hp
 	hp = maxf(0.0, hp - amount * (1.0 - get_defense_pct()))
+	var lost: float = before - hp
+	if lost > 0.0 and _stats_host != null and is_instance_valid(_stats_host):
+		_stats_host.record_unit_damage_taken(get_instance_id(), lost)
 	refresh()
 	if hp <= 0.0:
 		alive = false

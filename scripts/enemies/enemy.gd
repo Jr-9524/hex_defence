@@ -9,8 +9,10 @@ extends Node2D
 ##   the monster is chased (across lanes) and attacked in melee. A unit that
 ##   walks into melee reach is attacked immediately, even if the monster was
 ##   hitting a wall. The chase sticks to its target until the unit dies or gets
-##   beyond Balance.enemy_leash(); then the monster returns to its lane.
-## - Blocking structures (walls) in the monster's own lane are still attacked
+##   beyond Balance.enemy_leash(); after that the monster stays in whichever
+##   lane it ended up in and keeps walking toward the gate from there (it never
+##   walks back to the row it spawned in).
+## - Blocking structures (walls) in the monster's current lane are attacked
 ##   when they stand between it and where it is going.
 ## - With no ally unit in aggro range it walks its lane and leaks to the base
 ##   if nothing stops it.
@@ -152,8 +154,8 @@ func _process(delta: float) -> void:
 					return
 			cd -= delta
 			if cd <= 0.0:
-				cd = attack_rate
-				_blocker.take_damage(dmg)
+				cd = attack_rate / maxf(_rage_speed(), 1.0)
+				_blocker.take_damage(dmg * _rage_damage())
 			return
 
 	# A unit walked into melee reach: stop and hit it right away.
@@ -162,6 +164,7 @@ func _process(delta: float) -> void:
 		return
 
 	_blocker = null
+	_adopt_current_lane()
 
 	# Prioritise ally units before walking on to the gate.
 	var unit = _pick_unit_target()
@@ -184,34 +187,63 @@ func _process(delta: float) -> void:
 
 ## Walk straight along the lane centreline toward the gate. Stops at the right
 ## edge of the first at-home unit / wall in the lane and attacks it.
+## Cells are ordered front -> gate. After a cross-lane chase the monster may
+## already be past a blocker's edge; such a cell is ignored (it is behind us).
 func _follow_lane(delta: float) -> void:
 	_blocker = null
-	# The first lane cell whose centre is still ahead of us (cells are ordered
-	# front -> gate). Fully position-based so returning from a chase is seamless.
-	var idx: int = path.size()
-	for i in path.size():
-		if path[i].global_position.x < global_position.x - 0.5:
-			idx = i
-			break
-	path_index = idx
-
+	var pos_x: float = global_position.x
 	var point := Vector2(_exit_x, _lane_y)
 	var blocker = null
-	if idx < path.size():
-		var cell = path[idx]
-		blocker = cell.get_blocker()
-		if blocker != null:
+	var at_exit := true
+	var idx: int = path.size()
+	for i in path.size():
+		var cell = path[i]
+		if float(cell.global_position.x) >= pos_x - 0.5:
+			continue  # still ahead of us (to our right) or right under us
+		idx = i
+		var b = cell.get_blocker()
+		if b != null:
 			var stop_x: float = cell.global_position.x + cell.hex_size * 0.78
-			point = Vector2(minf(stop_x, global_position.x), _lane_y)
+			if stop_x > pos_x + 0.05:
+				continue  # this blocker's edge is already behind us (to our right)
+			blocker = b
+			point = Vector2(stop_x, _lane_y)
 		else:
 			point = Vector2(cell.global_position.x, _lane_y)
+		at_exit = false
+		break
+	path_index = idx
 
 	if not _move_toward_point(point, delta):
 		return
 	if blocker != null:
 		_engage_blocker(blocker)
-	elif idx >= path.size():
+	elif at_exit:
 		_leak()
+
+## The lane row whose centreline is closest to the monster's current y.
+func _nearest_lane_row() -> int:
+	if board == null or not board.has_method("get_lane_y"):
+		return lane_row
+	var best_row: int = lane_row
+	var best_d := INF
+	for row in range(int(board.rows)):
+		var d: float = absf(global_position.y - float(board.get_lane_y(row)))
+		if d < best_d:
+			best_d = d
+			best_row = row
+	return best_row
+
+## Keep going in the lane where the fight ended instead of returning to the
+## spawn row. Rebuilds the lane path so walls / home units in the new lane
+## still block correctly.
+func _adopt_current_lane() -> void:
+	if board == null or not board.has_method("get_lane_y"):
+		return
+	var row := _nearest_lane_row()
+	if row != lane_row:
+		lane_row = row
+		_build_path()
 
 ## Straight-line chase after an ally unit; engages once inside melee reach.
 func _chase(unit, delta: float) -> void:
@@ -331,6 +363,22 @@ func _hex_step() -> float:
 
 func _reach() -> float:
 	return Balance.enemy_reach(radius)
+
+## Overtime rage (main.gd pushes it to the board): both sides hit harder and
+## attack faster every second of overtime.
+func _rage_damage() -> float:
+	if board != null:
+		var mult = board.get("rage_damage_mult")
+		if mult != null:
+			return float(mult)
+	return 1.0
+
+func _rage_speed() -> float:
+	if board != null:
+		var mult = board.get("rage_speed_mult")
+		if mult != null:
+			return float(mult)
+	return 1.0
 
 ## Used by units to check hex range. Enemies still off the board count as
 ## virtual columns to the right of the frontline.
